@@ -407,17 +407,9 @@ if ('serviceWorker' in navigator) {
               <div class="pref-section">
                 <h3>Graphs</h3>
                 <div class="pref-row">
-                  <label>Show full bar height</label>
-                  <input type="checkbox" id="pref-full-bars" title="Show the unused portion of bars in a dimmed color">
-                </div>
-                <div class="pref-row">
-                  <label>Colourize background</label>
-                  <input type="checkbox" id="pref-colorize-bg" title="Use accent color for the background (requires 'Show full bar height' to be enabled)">
-                </div>
-                <div class="pref-row">
-                  <label>Minimum bar width</label>
+                  <label>Minimum point spacing / bar width</label>
                   <div class="location-input">
-                    <input type="number" id="pref-min-bar-width" value="10" min="2" max="50" style="width:80px;">
+                    <input type="number" id="pref-min-point-spacing" value="10" min="2" max="50" style="width:80px;">
                     <span class="small">pixels</span>
                   </div>
                 </div>
@@ -1144,55 +1136,165 @@ body {
 }
 .cpu-graph,
 .usage-graph {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 32px;
+  position: relative;
+  /* Strip on the right reserved for the percentage labels; the plot ends before it */
+  --graph-label-width: 34px;
+  /* Space around the plot, so dots at its edges aren't clipped */
+  --graph-inset: 5px;
+  /* Fill the space the card's height mode leaves free; 32px is the minimum, used by "Fit" */
+  flex: 1 0 32px;
+  container-type: size;
   width: 100%;
-  margin-top: auto;
+  padding: 0 var(--graph-label-width) 0 var(--graph-inset);
+  margin-top: 8px;
   background: rgba(0,0,0,0.1);
   border-radius: 4px;
   overflow: hidden;
-  padding: 3px;
 }
-.cpu-graph .bar,
-.usage-graph .bar {
-  flex: 1;
-  min-width: 0;
-  background: var(--accent);
-  border-radius: 2px;
-  transition: height 0.3s ease;
-  opacity: 0.8;
-}
-.cpu-graph .bar:last-child,
-.usage-graph .bar:last-child {
-  opacity: 1;
-}
-.cpu-graph .bar,
-.usage-graph .bar {
-  --fill-pct: 0%;
-  background: linear-gradient(to top, var(--accent) 0%, var(--accent) var(--fill-pct), var(--panel) var(--fill-pct), var(--panel) 100%);
-  position: relative;
-}
-.full-bars .bar {
-  background: linear-gradient(to top, var(--accent) 0%, var(--accent) var(--fill-pct), rgba(255,255,255,0.08) var(--fill-pct), rgba(255,255,255,0.08) 100%);
-}
-.full-bars .bar:last-child {
-  background: linear-gradient(to top, var(--accent) 0%, var(--accent) var(--fill-pct), rgba(255,255,255,0.12) var(--fill-pct), rgba(255,255,255,0.12) 100%);
-}
-.full-bars.colorize-bg .bar::after {
-  content: '';
+.cpu-graph svg,
+.usage-graph svg {
+  /* Out of flow, so the graph never adds to the card's measured natural height */
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(to top, transparent 0%, transparent var(--fill-pct), var(--accent) var(--fill-pct), var(--accent) 100%);
-  opacity: 0.15;
+  top: var(--graph-inset);
+  left: var(--graph-inset);
+  width: calc(100% - var(--graph-inset) - var(--graph-label-width));
+  height: calc(100% - 2 * var(--graph-inset));
+  overflow: visible;
+}
+.grid-labels {
+  position: absolute;
+  top: var(--graph-inset);
+  bottom: var(--graph-inset);
+  right: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
   pointer-events: none;
 }
-.full-bars.colorize-bg .bar:last-child::after {
+.grid-labels span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+/* Too short for every label to fit without overlapping */
+@container (max-height: 53px) {
+  .grid-labels .minor {
+    display: none;
+  }
+}
+.cpu-graph .grid-line,
+.usage-graph .grid-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.1;
+  shape-rendering: crispEdges;
+  vector-effect: non-scaling-stroke;
+}
+.cpu-graph .line,
+.usage-graph .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.cpu-graph .area,
+.usage-graph .area {
+  fill: var(--accent);
+  opacity: 0.1;
+}
+.cpu-graph .dot,
+.usage-graph .dot {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.cpu-graph .hover-line,
+.usage-graph .hover-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.6;
+  shape-rendering: crispEdges;
+  vector-effect: non-scaling-stroke;
+}
+.bars {
+  position: absolute;
+  top: var(--graph-inset);
+  bottom: var(--graph-inset);
+  left: var(--graph-inset);
+  right: var(--graph-label-width);
+  display: flex;
+  gap: 2px;
+}
+/* A full-height slot filled from the bottom, with the unused part dimmed */
+.bars .bar {
+  --fill-pct: 0%;
+  --unused: rgba(255,255,255,0.08);
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 2px;
+  opacity: 0.8;
+  background: linear-gradient(to top, var(--accent) var(--fill-pct), var(--unused) var(--fill-pct));
+}
+.bars .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, transparent var(--fill-pct), var(--accent) var(--fill-pct));
+  opacity: 0.15;
+}
+.bars .bar:last-child,
+.bars .bar[data-hover] {
+  --unused: rgba(255,255,255,0.12);
+  opacity: 1;
+}
+.bars .bar:last-child::after {
   opacity: 0.2;
+}
+.bars .bar[data-hover]::after {
+  opacity: 0.3;
+}
+[data-graph-type="line"] .bars,
+[data-graph-type="bar"] :is(.area, .line, .dot, .hover-line),
+[data-grid-lines="off"] :is(.grid-line, .grid-labels) {
+  display: none;
+}
+/* Without labels the plot uses the full width */
+[data-grid-lines="off"] {
+  --graph-inset: 3px;
+  --graph-label-width: 3px;
+}
+/* The slots are full height, so grid lines have to be drawn over them */
+[data-graph-type="bar"] svg {
+  z-index: 1;
+  pointer-events: none;
+}
+[data-graph-type="bar"] .grid-line {
+  stroke: var(--txt);
+  opacity: 0.3;
+}
+.graph-tooltip {
+  position: fixed;
+  z-index: 100;
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 3px 7px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  color: var(--txt);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.graph-tooltip[hidden] {
+  display: none;
 }
 .modal-overlay {
   position: fixed;
@@ -1871,6 +1973,44 @@ body {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+.graph-options {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.graph-type-toggle {
+  display: inline-flex;
+}
+.graph-option-btn {
+  width: 30px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+}
+.graph-type-toggle .graph-option-btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.graph-type-toggle .graph-option-btn:last-child {
+  border-radius: 0 6px 6px 0;
+  border-left: none;
+}
+.graph-option-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+.graph-option-btn.active,
+.graph-option-btn.active:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.graph-option-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .module-layout-controls {
   display: inline-flex;

@@ -384,87 +384,27 @@ function initGeneralSettings() {
     });
   }
 
-  // Min bar width
-  const minBarWidthInput = document.getElementById('pref-min-bar-width');
-  if (minBarWidthInput) {
+  // Minimum point spacing
+  const minPointSpacingInput = document.getElementById('pref-min-point-spacing');
+  if (minPointSpacingInput) {
     // Load saved value or use current window value
-    const saved = window.loadFromStorage('minBarWidth');
+    const saved = window.loadFromStorage('minPointSpacing');
     if (saved) {
-      minBarWidthInput.value = parseInt(saved) || 10;
-    } else if (window.minBarWidth) {
-      minBarWidthInput.value = window.minBarWidth;
+      minPointSpacingInput.value = parseInt(saved) || 10;
+    } else if (window.minPointSpacing) {
+      minPointSpacingInput.value = window.minPointSpacing;
     }
 
-    minBarWidthInput.addEventListener('change', () => {
-      const val = Math.max(2, Math.min(50, parseInt(minBarWidthInput.value) || 10));
-      minBarWidthInput.value = val;
+    minPointSpacingInput.addEventListener('change', () => {
+      const val = Math.max(2, Math.min(50, parseInt(minPointSpacingInput.value) || 10));
+      minPointSpacingInput.value = val;
       // Update the variable in graphs.js
-      if (window.setMinBarWidth) window.setMinBarWidth(val);
+      if (window.setMinPointSpacing) window.setMinPointSpacing(val);
       // Save to localStorage
-      if (window.saveMinBarWidth) window.saveMinBarWidth();
-      // Trim history and re-render graphs (async, fire and forget)
-      if (window.trimHistoryArrays) window.trimHistoryArrays();
-      if (window.renderCpuGraph) window.renderCpuGraph();
-      if (window.renderRamGraph) window.renderRamGraph();
-      if (window.renderDiskGraph) window.renderDiskGraph();
+      if (window.saveMinPointSpacing) window.saveMinPointSpacing();
+      // Trim history, then re-render all graphs (async, fire and forget)
+      if (window.initGraphs) window.initGraphs();
     });
-  }
-
-  // Full bars toggle
-  const fullBarsCheckbox = document.getElementById('pref-full-bars');
-  const colorizeBgCheckbox = document.getElementById('pref-colorize-bg');
-  
-  function updateColorizeCheckboxState() {
-    if (colorizeBgCheckbox) {
-      colorizeBgCheckbox.disabled = !fullBarsCheckbox.checked;
-      if (!fullBarsCheckbox.checked && colorizeBgCheckbox.checked) {
-        colorizeBgCheckbox.checked = false;
-        if (window.setColorizeBackground) window.setColorizeBackground(false);
-        if (window.saveColorizeBackgroundPreference) window.saveColorizeBackgroundPreference();
-      }
-    }
-  }
-  
-  if (fullBarsCheckbox) {
-    const saved = window.loadFromStorage('showFullBars');
-    if (typeof saved === 'boolean') {
-      fullBarsCheckbox.checked = saved;
-    } else {
-      fullBarsCheckbox.checked = saved === 'true' || saved === true;
-    }
-    fullBarsCheckbox.addEventListener('change', () => {
-      // Update the variable in graphs.js
-      if (window.setShowFullBars) window.setShowFullBars(fullBarsCheckbox.checked);
-      // Save to localStorage
-      if (window.saveFullBarsPreference) window.saveFullBarsPreference();
-      // Update colorize checkbox state
-      updateColorizeCheckboxState();
-      // Apply the class
-      if (window.applyFullBarsClass) window.applyFullBarsClass();
-    });
-  }
-
-  // Colorize background toggle
-  if (colorizeBgCheckbox) {
-    const saved = window.loadFromStorage('colorizeBackground');
-    if (typeof saved === 'boolean') {
-      colorizeBgCheckbox.checked = saved;
-    } else {
-      colorizeBgCheckbox.checked = saved === 'true' || saved === true;
-    }
-    colorizeBgCheckbox.disabled = !fullBarsCheckbox || !fullBarsCheckbox.checked;
-    colorizeBgCheckbox.addEventListener('change', () => {
-      if (fullBarsCheckbox && fullBarsCheckbox.checked) {
-        // Update the variable in graphs.js
-        if (window.setColorizeBackground) window.setColorizeBackground(colorizeBgCheckbox.checked);
-        // Save to localStorage
-        if (window.saveColorizeBackgroundPreference) window.saveColorizeBackgroundPreference();
-        // Apply the class
-        if (window.applyFullBarsClass) window.applyFullBarsClass();
-      }
-    });
-    // Initial state update
-    updateColorizeCheckboxState();
   }
 
   // GitHub token
@@ -1343,6 +1283,11 @@ function renderHistoryModuleList() {
       </div>
     `;
     list.appendChild(item);
+
+    // Each disk has its own graph, so disks have these options in the disk module list
+    if (key !== 'disk' && window.createGraphOptions) {
+      item.querySelector('.module-info').append(window.createGraphOptions(key));
+    }
 
     // Handle toggle changes
     const toggle = item.querySelector('.module-toggle');

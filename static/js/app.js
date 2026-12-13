@@ -197,7 +197,6 @@ async function initApp() {
   if (window.initSearch) window.initSearch();
 
   // Init graphs
-  if (window.applyFullBarsClass) window.applyFullBarsClass();
   if (window.initGraphs) window.initGraphs();
 
   // Init modules
